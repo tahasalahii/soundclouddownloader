@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import os
 import re
 from aiogram import F, Router
@@ -19,6 +21,7 @@ from app.services.downloader import (
 )
 from app.utils.cleanup import cleanup_track_files
 
+logger = logging.getLogger(__name__)
 router = Router()
 config = load_config()
 
@@ -60,7 +63,7 @@ async def handle_sc_link(message: Message) -> None:
     )
 
     try:
-        info = await inspect_track_qualities(url)
+        info = await asyncio.wait_for(inspect_track_qualities(url), timeout=35)
         token = register_url(url)
         keyboard = build_quality_keyboard(token, info["presets"])
 
@@ -71,7 +74,13 @@ async def handle_sc_link(message: Message) -> None:
             parse_mode="HTML",
             reply_markup=keyboard,
         )
+    except asyncio.TimeoutError:
+        logger.warning("Timeout while inspecting SoundCloud link: %s", url)
+        await wait_msg.edit_text(
+            "⏳ Request timed out while checking SoundCloud. Please try again."
+        )
     except Exception:
+        logger.exception("Failed to inspect SoundCloud link: %s", url)
         await wait_msg.edit_text(
             "❌ Failed to inspect this link. Please check the URL and try again."
         )
@@ -99,10 +108,13 @@ async def handle_quality_choice(
 
     result = None
     try:
-        result = await download_selected_quality(
-            url=url,
-            quality_key=callback_data.quality,
-            output_dir=config.download_dir,
+        result = await asyncio.wait_for(
+            download_selected_quality(
+                url=url,
+                quality_key=callback_data.quality,
+                output_dir=config.download_dir,
+            ),
+            timeout=120,
         )
         file_path = str(result["file_path"])
 
@@ -119,7 +131,13 @@ async def handle_quality_choice(
         )
         await status_msg.delete()
 
+    except asyncio.TimeoutError:
+        logger.warning("Timeout while downloading/processing SoundCloud track: %s", url)
+        await status_msg.edit_text(
+            "⏳ Download took too long and timed out. Please try again."
+        )
     except Exception:
+        logger.exception("Failed to download or process SoundCloud track: %s", url)
         await status_msg.edit_text(
             "❌ Failed to download or process the track. Please try again."
         )
