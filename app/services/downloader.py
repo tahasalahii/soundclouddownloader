@@ -47,9 +47,23 @@ def _list_formats_sync(url: str) -> dict[str, Any]:
         presets.append(("🎵 MP3 128kbps (Standard)", "mp3_128"))
         presets.append(("⚡ Best Original Quality", "best_orig"))
 
+        thumbnails = info.get("thumbnails") or []
+        thumbnail_url = info.get("thumbnail")
+        if not thumbnail_url and thumbnails:
+            valid_thumbs = [
+                t for t in thumbnails if isinstance(t, dict) and t.get("url")
+            ]
+            if valid_thumbs:
+                valid_thumbs.sort(
+                    key=lambda t: (t.get("width") or 0) * (t.get("height") or 0),
+                    reverse=True,
+                )
+                thumbnail_url = valid_thumbs[0]["url"]
+
         return {
             "title": info.get("title") or "Unknown Track",
             "uploader": info.get("uploader") or "Unknown Artist",
+            "thumbnail": thumbnail_url,
             "presets": presets,
         }
 

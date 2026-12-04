@@ -67,10 +67,30 @@ async def handle_sc_link(message: Message) -> None:
         token = register_url(url)
         keyboard = build_quality_keyboard(token, info["presets"])
 
-        await wait_msg.edit_text(
+        caption_text = (
             f"🎶 <b>{info['title']}</b>\n"
             f"👤 {info['uploader']}\n\n"
-            "Please choose your preferred audio quality:",
+            "Please choose your preferred audio quality:"
+        )
+        thumb_url = info.get("thumbnail")
+
+        if thumb_url:
+            try:
+                await message.answer_photo(
+                    photo=thumb_url,
+                    caption=caption_text,
+                    parse_mode="HTML",
+                    reply_markup=keyboard,
+                )
+                await wait_msg.delete()
+                return
+            except Exception:
+                logger.warning(
+                    "Could not send cover photo, falling back to text: %s", thumb_url
+                )
+
+        await wait_msg.edit_text(
+            caption_text,
             parse_mode="HTML",
             reply_markup=keyboard,
         )
@@ -122,12 +142,17 @@ async def handle_quality_choice(
             await status_msg.edit_text("❌ Downloaded file was not found.")
             return
 
+        raw_duration = result.get("duration")
+        duration_sec = (
+            int(round(raw_duration)) if isinstance(raw_duration, (int, float)) else None
+        )
+
         audio_file = FSInputFile(file_path)
         await callback.message.answer_audio(
             audio=audio_file,
             title=result["title"],
             performer=result["uploader"],
-            duration=result["duration"],
+            duration=duration_sec,
         )
         await status_msg.delete()
 
