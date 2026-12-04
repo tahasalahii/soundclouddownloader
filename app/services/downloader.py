@@ -150,7 +150,6 @@
 #         _download_quality_sync, url, quality_key, Path(output_dir)
 #     )
 
-
 import asyncio
 import hashlib
 from pathlib import Path
@@ -221,25 +220,11 @@ def _list_formats_sync(url: str) -> dict[str, Any]:
         }
 
 
-def _find_downloaded_thumbnail(target_dir: Path, stem: str) -> Path | None:
-    image_exts = {".jpg", ".jpeg", ".png", ".webp"}
-    for ext in image_exts:
-        candidate = target_dir / f"{stem}{ext}"
-        if candidate.exists() and candidate.is_file():
-            return candidate
-
-    for match in target_dir.glob(f"{stem}.*"):
-        if match.suffix.lower() in image_exts and match.is_file():
-            return match
-
-    return None
-
-
 def _download_quality_sync(
     url: str, quality_key: str, output_dir: Path
 ) -> dict[str, Any]:
     target_dir = ensure_dir(output_dir)
-    out_template = str(target_dir / "%(id)s - %(title).60s.%(ext)s")
+    out_template = str(target_dir / "%(id)s.%(ext)s")
 
     ydl_opts: dict[str, Any] = {
         "format": "bestaudio/best",
@@ -260,7 +245,6 @@ def _download_quality_sync(
             {"key": "FFmpegMetadata"},
             {"key": "EmbedThumbnail"},
         ]
-        target_ext = ".mp3"
     elif quality_key == "mp3_128":
         ydl_opts["postprocessors"] = [
             {
@@ -271,39 +255,44 @@ def _download_quality_sync(
             {"key": "FFmpegMetadata"},
             {"key": "EmbedThumbnail"},
         ]
-        target_ext = ".mp3"
     else:
         ydl_opts["postprocessors"] = [{"key": "FFmpegMetadata"}]
-        target_ext = None
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=True)
         if "entries" in info and info["entries"]:
             info = info["entries"][0]
 
-        base_filename = Path(ydl.prepare_filename(info))
-        final_path = (
-            base_filename.with_suffix(target_ext) if target_ext else base_filename
-        )
+        track_id = str(info.get("id") or "")
+        image_exts = {".jpg", ".jpeg", ".png", ".webp"}
+        final_path: Path | None = None
 
-        if not final_path.exists():
-            matches = list(target_dir.glob(f"{base_filename.stem}.*"))
-            audio_matches = [
-                m
-                for m in matches
-                if m.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}
+        if track_id:
+            candidates = [
+                p
+                for p in target_dir.glob(f"{track_id}.*")
+                if p.is_file() and p.suffix.lower() not in image_exts
             ]
-            if audio_matches:
-                final_path = audio_matches[0]
+            if candidates:
+                if quality_key in {"mp3_192", "mp3_128"}:
+                    mp3s = [p for p in candidates if p.suffix.lower() == ".mp3"]
+                    final_path = mp3s[0] if mp3s else candidates[0]
+                else:
+                    final_path = candidates[0]
 
-        thumb_path = _find_downloaded_thumbnail(target_dir, base_filename.stem)
+        if not final_path:
+            base_filename = Path(ydl.prepare_filename(info))
+            final_path = (
+                base_filename
+                if base_filename.exists()
+                else base_filename.with_suffix(".mp3")
+            )
 
         return {
             "title": info.get("title") or "Unknown Track",
             "uploader": info.get("uploader") or "Unknown Artist",
             "duration": info.get("duration"),
             "file_path": final_path,
-            "thumbnail_path": thumb_path,
         }
 
 

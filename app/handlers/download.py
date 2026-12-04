@@ -171,7 +171,6 @@
 #         if result:
 #             cleanup_track_files(result.get("file_path"))
 
-
 import asyncio
 import logging
 import os
@@ -321,18 +320,12 @@ async def handle_quality_choice(
             int(round(raw_duration)) if isinstance(raw_duration, (int, float)) else None
         )
 
-        thumb_file = None
-        thumb_path = result.get("thumbnail_path")
-        if thumb_path and os.path.exists(str(thumb_path)):
-            thumb_file = FSInputFile(str(thumb_path))
-
         audio_file = FSInputFile(file_path)
         await callback.message.answer_audio(
             audio=audio_file,
             title=result["title"],
             performer=result["uploader"],
             duration=duration_sec,
-            thumbnail=thumb_file,
         )
         await status_msg.delete()
 
@@ -350,4 +343,3 @@ async def handle_quality_choice(
     finally:
         if result:
             cleanup_track_files(result.get("file_path"))
-            cleanup_track_files(result.get("thumbnail_path"))
