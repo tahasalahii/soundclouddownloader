@@ -17,9 +17,8 @@ async def on_startup(bot: Bot, config: Config) -> None:
 
 
 async def on_shutdown(bot: Bot) -> None:
-    await bot.delete_webhook(drop_pending_updates=False)
     await bot.session.close()
-    logging.info("Webhook deleted and bot session closed.")
+    logging.info("Bot session closed.")
 
 
 def main() -> None:

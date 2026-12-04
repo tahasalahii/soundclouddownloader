@@ -21,7 +21,7 @@ def load_config() -> Config:
     webhook_url = os.getenv("WEBHOOK_URL", "").strip()
     webhook_path = os.getenv("WEBHOOK_PATH", "/webhook/sc").strip()
     webapp_host = os.getenv("WEBAPP_HOST", "0.0.0.0").strip()
-    webapp_port_raw = os.getenv("WEBAPP_PORT", "8080").strip()
+    webapp_port_raw = (os.getenv("PORT") or os.getenv("WEBAPP_PORT") or "8080").strip()
     webhook_secret = os.getenv("WEBHOOK_SECRET", "").strip() or None
     download_dir = os.getenv("DOWNLOAD_DIR", "downloads").strip()
 
