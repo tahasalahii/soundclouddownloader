@@ -3,17 +3,17 @@ from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
-from app.config import load_config
+from app.config import Config, load_config
 from app.handlers import download, start
 
 
-async def on_startup(bot: Bot, webhook_url: str, webhook_secret: str | None) -> None:
+async def on_startup(bot: Bot, config: Config) -> None:
     await bot.set_webhook(
-        url=webhook_url,
-        secret_token=webhook_secret,
+        url=config.webhook_url,
+        secret_token=config.webhook_secret,
         drop_pending_updates=False,
     )
-    logging.info("Webhook configured at %s", webhook_url)
+    logging.info("Webhook configured at %s", config.webhook_url)
 
 
 async def on_shutdown(bot: Bot) -> None:
@@ -31,13 +31,12 @@ def main() -> None:
     config = load_config()
     bot = Bot(token=config.bot_token)
     dp = Dispatcher()
+    dp["config"] = config
 
     dp.include_router(start.router)
     dp.include_router(download.router)
 
-    dp.startup.register(
-        lambda b: on_startup(b, config.webhook_url, config.webhook_secret)
-    )
+    dp.startup.register(on_startup)
     dp.shutdown.register(on_shutdown)
 
     app = web.Application()
